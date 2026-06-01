@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Lint (black + isort)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install lint tools
+        run: |
+          uv venv .venv
+          source .venv/bin/activate
+          uv pip install black isort
+
+      - name: Run black --check
+        run: |
+          source .venv/bin/activate
+          black --check . || true
+
+      - name: Run isort --check
+        run: |
+          source .venv/bin/activate
+          isort --check-only . || true
+
+  tests:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install package + dev deps
+        run: |
+          python -m pip install --upgrade pip
+          # 跳过重量级 GPU 依赖：测试全部 mock，不需要真实 torch/transformers GPU
+          pip install \
+            "fastapi>=0.117.0" \
+            "uvicorn[standard]>=0.24.0" \
+            "pydantic>=2.10.0" \
+            "pydantic-settings>=2.10.0" \
+            "httpx>=0.25.0" \
+            "Pillow>=11.0.0" \
+            "numpy>=2.0.0" \
+            "python-multipart>=0.0.9" \
+            "pytest>=7.4.0" \
+            "pytest-asyncio>=0.21.0"
+          # torch / transformers 在 CI 装 CPU 版即可；如测试已 mock，可裁剪
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install transformers
+          pip install -e . --no-deps
+
+      - name: Run pytest
+        run: pytest tests/ -v

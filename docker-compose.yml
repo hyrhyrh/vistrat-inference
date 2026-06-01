@@ -1,0 +1,32 @@
+# Vistrat 推理服务单容器编排
+# 说明：需要宿主机已安装 NVIDIA Container Toolkit，--gpus all 才能生效
+services:
+  vistrat-inference:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: vistrat-inference:0.1.0
+    container_name: vistrat-inference
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8100:8100"
+    volumes:
+      # 持久化 HuggingFace 权重缓存，避免每次重启重新下载 Grounding DINO
+      - ./weights:/app/weights
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # 兼容老版本 docker-compose 的写法
+    runtime: nvidia
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
